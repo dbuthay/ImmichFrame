@@ -10,6 +10,7 @@ using ImmichFrame.WebApi.Tests.Mocks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Moq;
+using Moq.Protected;
 using NUnit.Framework;
 
 namespace ImmichFrame.WebApi.Tests.Controllers
@@ -26,6 +27,7 @@ namespace ImmichFrame.WebApi.Tests.Controllers
 
         private string _configDir;
         private WebApplicationFactory<Program> _factory;
+        private Mock<HttpMessageHandler> _immichHandler = null!;
 
         [SetUp]
         public void Setup()
@@ -37,7 +39,7 @@ namespace ImmichFrame.WebApi.Tests.Controllers
             // Pin database so a local docker/.env with file cannot flip the suite.
             Environment.SetEnvironmentVariable(SettingsSourceParser.EnvVar, "database");
 
-            var versionHandler = new Mock<HttpMessageHandler>().WithServerVersion();
+            var versionHandler = _immichHandler = new Mock<HttpMessageHandler>().WithServerVersion();
             _factory = new WebApplicationFactory<Program>()
                 .WithWebHostBuilder(builder =>
                 {
@@ -303,6 +305,72 @@ namespace ImmichFrame.WebApi.Tests.Controllers
             response.EnsureSuccessStatusCode();
             var json = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
             Assert.That((bool)json["success"]!, Is.True);
+        }
+
+        private void RespondTo(string urlPart, HttpStatusCode status, string body)
+        {
+            _immichHandler.Protected()
+                .Setup<Task<HttpResponseMessage>>(
+                    "SendAsync",
+                    ItExpr.Is<HttpRequestMessage>(req => req.RequestUri!.ToString().Contains(urlPart)),
+                    ItExpr.IsAny<CancellationToken>())
+                .ReturnsAsync(() => new HttpResponseMessage { StatusCode = status, Content = new StringContent(body) });
+        }
+
+        private static JsonNode AccountBody() => JsonNode.Parse("""
+            { "ImmichServerUrl": "http://mock-immich-server.com", "ApiKey": "key123" }
+            """)!;
+
+        [Test]
+        public async Task AccountLibrary_ListsAlbumsAndPeopleWithCounts()
+        {
+            const string albumId = "11111111-1111-4111-8111-111111111111";
+            const string personId = "22222222-2222-4222-8222-222222222222";
+            RespondTo("/albums", HttpStatusCode.OK, $$"""
+                [ { "id": "{{albumId}}", "albumName": "Holidays", "assetCount": 42, "shared": true } ]
+                """);
+            RespondTo("/people?", HttpStatusCode.OK, $$"""
+                { "people": [ { "id": "{{personId}}", "name": "Alice", "isHidden": false } ],
+                  "total": 1, "hidden": 0, "hasNextPage": false }
+                """);
+            RespondTo($"/people/{personId}/statistics", HttpStatusCode.OK, """{ "assets": 7 }""");
+            var client = CreateAdminClient();
+
+            var response = await client.PostAsJsonAsync("/api/Admin/Settings/AccountLibrary", AccountBody());
+
+            response.EnsureSuccessStatusCode();
+            var json = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+            Assert.Multiple(() =>
+            {
+                Assert.That((string)json["albums"]![0]!["id"]!, Is.EqualTo(albumId));
+                Assert.That((string)json["albums"]![0]!["name"]!, Is.EqualTo("Holidays"));
+                Assert.That((long)json["albums"]![0]!["assetCount"]!, Is.EqualTo(42));
+                Assert.That((string)json["people"]![0]!["name"]!, Is.EqualTo("Alice"));
+                Assert.That((long)json["people"]![0]!["assetCount"]!, Is.EqualTo(7));
+            });
+        }
+
+        [Test]
+        public async Task AccountLibrary_RejectedKey_Returns502WithHint()
+        {
+            RespondTo("/albums", HttpStatusCode.Unauthorized, """{ "message": "Invalid API key" }""");
+            RespondTo("/people?", HttpStatusCode.Unauthorized, """{ "message": "Invalid API key" }""");
+            var client = CreateAdminClient();
+
+            var response = await client.PostAsJsonAsync("/api/Admin/Settings/AccountLibrary", AccountBody());
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadGateway));
+            Assert.That(await response.Content.ReadAsStringAsync(), Does.Contain("album.read"));
+        }
+
+        [Test]
+        public async Task AccountLibrary_WithoutPassword_Returns401()
+        {
+            var client = CreateAdminClient(password: null);
+
+            var response = await client.PostAsJsonAsync("/api/Admin/Settings/AccountLibrary", AccountBody());
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
     }
 }

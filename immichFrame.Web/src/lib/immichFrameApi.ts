@@ -95,6 +95,22 @@ export type AccountTestResultDto = {
     message?: string | null;
     version?: string | null;
 };
+export type LibraryAlbumDto = {
+    id?: string;
+    name?: string | null;
+    assetCount?: number;
+    shared?: boolean;
+};
+export type LibraryPersonDto = {
+    id?: string;
+    name?: string | null;
+    assetCount?: number | null;
+    isHidden?: boolean;
+};
+export type AccountLibraryDto = {
+    albums?: LibraryAlbumDto[] | null;
+    people?: LibraryPersonDto[] | null;
+};
 export type ExifResponseDto = {
     city?: string | null;
     state?: string | null;
@@ -260,6 +276,25 @@ export function testAccount(serverAccountSettings?: ServerAccountSettings, opts?
         status: 401;
         data: string;
     }>("/api/Admin/Settings/TestAccount", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: serverAccountSettings
+    }));
+}
+export function getAccountLibrary(serverAccountSettings?: ServerAccountSettings, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.fetchJson<{
+        status: 200;
+        data: AccountLibraryDto;
+    } | {
+        status: 400;
+        data: ProblemDetails;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 502;
+        data: ProblemDetails;
+    }>("/api/Admin/Settings/AccountLibrary", oazapfts.json({
         ...opts,
         method: "POST",
         body: serverAccountSettings

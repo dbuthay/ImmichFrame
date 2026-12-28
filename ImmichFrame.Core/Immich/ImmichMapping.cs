@@ -89,6 +89,17 @@ internal static class ImmichMapping
         AlbumName = album.AlbumName ?? string.Empty
     };
 
+    public static ImmichAlbumSummary ToSummary(this Api.AlbumResponseDto album) => new(
+        Require(album.Id, "album id"),
+        album.AlbumName ?? string.Empty,
+        album.AssetCount ?? 0,
+        album.Shared ?? false);
+
+    public static ImmichPersonSummary ToSummary(this Api.PersonResponseDto person) => new(
+        Require(person.Id, "person id"),
+        person.Name ?? string.Empty,
+        person.IsHidden ?? false);
+
     public static ImmichMemory ToModel(this Api.MemoryResponseDto memory) => new(
         memory.Type,
         memory.Data?.Year,

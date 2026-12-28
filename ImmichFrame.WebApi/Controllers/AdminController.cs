@@ -1,4 +1,6 @@
 using ImmichFrame.Core.Exceptions;
+using ImmichFrame.Core.Helpers;
+using ImmichFrame.Core.Immich;
 using ImmichFrame.WebApi.Helpers;
 using ImmichFrame.WebApi.Models;
 using ImmichFrame.WebApi.Services;
@@ -151,5 +153,50 @@ namespace ImmichFrame.WebApi.Controllers
             var check = await ImmichServerVersionChecker.CheckAccount(account, _httpClientFactory);
             return new AccountTestResultDto { Success = check.Success, Message = check.Message, Version = check.Version };
         }
+
+        /// <summary>
+        /// The albums and people of the given account, so the admin UI can offer them by name. Takes the
+        /// account in the body, like TestAccount, so it works before the account is saved.
+        /// </summary>
+        [HttpPost("Settings/AccountLibrary", Name = "GetAccountLibrary")]
+        [ProducesResponseType(typeof(AccountLibraryDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+        public async Task<ActionResult<AccountLibraryDto>> GetAccountLibrary([FromBody] ServerAccountSettings account)
+        {
+            try
+            {
+                account.ValidateAndInitialize(); // resolves ApiKeyFile if given
+            }
+            catch (Exception ex)
+            {
+                return Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            var httpClient = _httpClientFactory.CreateClient(ImmichApiHttpClientExtensions.ImmichApiAccountClient);
+            httpClient.UseApiKey(account.ApiKey);
+            var immichApi = new ImmichApi(account.ImmichServerUrl, httpClient);
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
+            cts.CancelAfter(LibraryTimeout);
+            try
+            {
+                return await AccountLibraryLoader.LoadAsync(immichApi, cts.Token);
+            }
+            catch (Exception ex) when (ex is ImmichApiException or HttpRequestException or OperationCanceledException)
+            {
+                _logger.LogWarning("Could not load albums and people from {url}: {message}", account.ImmichServerUrl, ex.Message);
+                var detail = ex switch
+                {
+                    ImmichApiException { StatusCode: 401 or 403 } =>
+                        "Immich refused the API key. It needs the album.read and person.read permissions.",
+                    OperationCanceledException => "Immich took too long to list albums and people.",
+                    _ => $"Could not load albums and people: {ex.Message}"
+                };
+                return Problem(detail: detail, statusCode: StatusCodes.Status502BadGateway);
+            }
+        }
+
+        private static readonly TimeSpan LibraryTimeout = TimeSpan.FromSeconds(30);
     }
 }
