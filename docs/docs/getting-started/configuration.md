@@ -107,6 +107,11 @@ General:
   Language: "en" # string
   # Webhook URL to be notified e.g. http://example.com/notify
   Webhook: null # string
+  # Lets the frame like (double tap, L) and dislike (long press, D) photos. These write to Immich,
+  # see "Liking and disliking photos" below for the extra API key permissions.
+  AllowFrameActions: false # boolean
+  # Disliked photos go to an album of this name in the photo's own account, created when missing.
+  ReviewAlbumName: "ImmichFrame review" # string
   # Image interval in seconds. How long an image is displayed in the frame.
   Interval: 45
   # Duration in seconds.
@@ -245,6 +250,36 @@ Events will always contain a `Name`, `ClientIdentifier` and a `DateTime` to diff
 | -------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AssetRequestedNotification | Notifies when an asset is requested. | `{"Name":"AssetRequestedNotification", "ClientIdentifier": "Frame_Kitchen", "DateTime":"2024-11-16T21:37:19.4933981+01:00", "RequestedAssetId":"UUID"}` |
 
+### Liking and disliking photos
+
+With `AllowFrameActions: true` you can sort your photos from the frame. It is off by default, because
+it is the only part of ImmichFrame that changes anything in Immich.
+
+| Gesture                      | Key | What it does                                                                                                               |
+| ---------------------------- | --- | -------------------------------------------------------------------------------------------------------------------------- |
+| Double tap (or double-click) | `L` | Likes the photo: it becomes an Immich favorite. On a photo that is already a favorite, it unlikes it.                      |
+| Long press                   | `D` | Dislikes the photo: adds it to the review album (`ReviewAlbumName`) of the photo's account and moves on to the next photo. |
+
+After each action a small message offers **Undo** for a few seconds. Undoing a dislike removes the
+photo from the review album again. ImmichFrame never deletes or archives anything: open the review
+album in Immich to decide what to do with those photos.
+
+- The review album is left out of the slideshow automatically, in every account, while
+  `AllowFrameActions` is on. If you turn it off later, add the album to `ExcludedAlbums` to keep
+  those photos out.
+- In split view, the action applies to the photo you tapped. The keys act on the left one.
+- With frame actions on, a single tap on the left, right or middle waits a quarter of a second
+  before it acts, so that a double tap does not also skip the photo.
+- Immich only lets an account change favorites on photos it owns. Liking a photo from someone
+  else's shared album fails with a message on the frame.
+
+The API key of each account also needs these permissions:
+
+- `asset.update` (like and unlike)
+- `album.create` (create the review album the first time)
+- `albumAsset.create` (dislike)
+- `albumAsset.delete` (undo a dislike)
+
 ### Multiple Immich Accounts
 
 ImmichFrame can be configured to access multiple Immich accounts, on the same or different servers.
@@ -268,6 +303,10 @@ For full ImmichFrame functionality, the API key being used needs the following p
 - `person.read`
 - `person.statistics`
 - `tag.read`
+
+To like and dislike photos from the frame (`AllowFrameActions`), also add `asset.update`,
+`album.create`, `albumAsset.create` and `albumAsset.delete`; see
+[Liking and disliking photos](#liking-and-disliking-photos).
 
 ### Custom CSS
 

@@ -132,6 +132,73 @@ namespace ImmichFrame.WebApi.Controllers
             return File(asset.FileStream, asset.ContentType, asset.FileName, enableRangeProcessing: true);
         }
 
+        /// <summary>Likes the asset: marks it as favorite in its Immich account.</summary>
+        [HttpPost("{id}/Favorite", Name = "FavoriteAsset")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+        public Task<IActionResult> FavoriteAsset(Guid id, string clientIdentifier = "")
+            => FrameAction("Favorite", id, clientIdentifier, () => _logic.SetFavorite(id, true));
+
+        /// <summary>Unlikes the asset: removes it from the favorites of its Immich account.</summary>
+        [HttpDelete("{id}/Favorite", Name = "UnfavoriteAsset")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+        public Task<IActionResult> UnfavoriteAsset(Guid id, string clientIdentifier = "")
+            => FrameAction("Unfavorite", id, clientIdentifier, () => _logic.SetFavorite(id, false));
+
+        /// <summary>
+        /// Dislikes the asset: adds it to the review album of its Immich account (created if missing),
+        /// and the frame stops showing it. Nothing is deleted or archived.
+        /// </summary>
+        [HttpPost("{id}/Review", Name = "AddAssetToReview")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+        public Task<IActionResult> AddAssetToReview(Guid id, string clientIdentifier = "")
+            => FrameAction("Review", id, clientIdentifier, () => _logic.AddToReviewAlbum(id));
+
+        /// <summary>Undoes a dislike: removes the asset from the review album.</summary>
+        [HttpDelete("{id}/Review", Name = "RemoveAssetFromReview")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
+        public Task<IActionResult> RemoveAssetFromReview(Guid id, string clientIdentifier = "")
+            => FrameAction("Unreview", id, clientIdentifier, () => _logic.RemoveFromReviewAlbum(id));
+
+        private async Task<IActionResult> FrameAction(string action, Guid id, string clientIdentifier, Func<Task> run)
+        {
+            var sanitizedClientIdentifier = clientIdentifier.SanitizeString();
+            if (!_settings.AllowFrameActions)
+            {
+                return Problem(statusCode: StatusCodes.Status403Forbidden,
+                    detail: "Liking and disliking photos is turned off. Turn on AllowFrameActions in the settings.");
+            }
+
+            _logger.LogInformation("{action} '{id}' requested by '{sanitizedClientIdentifier}'", action, id, sanitizedClientIdentifier);
+            try
+            {
+                await run();
+            }
+            catch (AssetNotFoundException)
+            {
+                return Problem(statusCode: StatusCodes.Status404NotFound,
+                    detail: "This photo is unknown to the server, maybe it restarted. Try again on the next photo.");
+            }
+            catch (FrameActionException ex)
+            {
+                _logger.LogWarning("{action} '{id}' failed: {message}", action, id, ex.Message);
+                return Problem(statusCode: StatusCodes.Status502BadGateway, detail: ex.Message);
+            }
+
+            return NoContent();
+        }
+
         [HttpGet("RandomImageAndInfo", Name = "GetRandomImageAndInfo")]
         [Produces("application/json")]
         public async Task<ImageResponse> GetRandomImageAndInfo(string clientIdentifier = "")

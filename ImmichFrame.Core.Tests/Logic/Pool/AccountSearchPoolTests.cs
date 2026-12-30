@@ -2,6 +2,7 @@ using ImmichFrame.Core.Helpers;
 using ImmichFrame.Core.Immich;
 using ImmichFrame.Core.Immich.Client.Models;
 using ImmichFrame.Core.Interfaces;
+using ImmichFrame.Core.Logic;
 using ImmichFrame.Core.Logic.Pool;
 using Moq;
 using NUnit.Framework;
@@ -254,6 +255,40 @@ public class AccountSearchPoolTests
         Assert.That(await pool.GetAssetCount(), Is.EqualTo(7));
 
         _api.Verify(a => a.CountAssetsAsync(It.IsAny<StatisticsSearchDto>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task GetAssets_ReviewAlbum_ExcludedTogetherWithConfiguredAlbums()
+    {
+        var excludedAlbumId = Guid.NewGuid();
+        var reviewAlbumId = Guid.NewGuid();
+        _settings.SetupGet(s => s.ExcludedAlbums).Returns(new List<Guid> { excludedAlbumId });
+        var reviewAlbum = new Mock<IReviewAlbum>();
+        reviewAlbum.Setup(r => r.FindIdAsync(It.IsAny<CancellationToken>())).ReturnsAsync(reviewAlbumId);
+        var pool = new AccountSearchPool(_cache.Object, _api.Object, _settings.Object, reviewAlbum.Object);
+
+        await pool.GetAssets(1);
+        await pool.GetAssetCount();
+
+        VerifyRandom(dto =>
+            dto.Filter!.AlbumIds!.None!.Count == 2 &&
+            dto.Filter.AlbumIds.None.Contains(excludedAlbumId) &&
+            dto.Filter.AlbumIds.None.Contains(reviewAlbumId));
+        _api.Verify(a => a.CountAssetsAsync(
+            It.Is<StatisticsSearchDto>(dto => dto.Filter!.AlbumIds!.None!.Contains(reviewAlbumId)),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task GetAssets_NoReviewAlbumYet_OmitsAlbumFilter()
+    {
+        var reviewAlbum = new Mock<IReviewAlbum>();
+        reviewAlbum.Setup(r => r.FindIdAsync(It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)null);
+        var pool = new AccountSearchPool(_cache.Object, _api.Object, _settings.Object, reviewAlbum.Object);
+
+        await pool.GetAssets(1);
+
+        VerifyRandom(dto => dto.Filter!.AlbumIds == null);
     }
 
     private void VerifyRandom(Func<RandomSearchDto, bool> match) =>

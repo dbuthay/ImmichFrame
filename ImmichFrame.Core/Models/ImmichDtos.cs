@@ -29,6 +29,10 @@ public class AssetResponseDto
     /// <summary>Video duration in milliseconds, null for images.</summary>
     public int? Duration { get; set; }
 
+    /// <summary>Whether the asset is one of the account's favorites in Immich.</summary>
+    [Required]
+    public bool IsFavorite { get; set; }
+
     /// <summary>Base64 thumbhash of the asset.</summary>
     public string? Thumbhash { get; set; }
 

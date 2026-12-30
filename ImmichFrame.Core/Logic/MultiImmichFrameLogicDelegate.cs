@@ -56,6 +56,15 @@ public class MultiImmichFrameLogicDelegate : IImmichFrameLogic, IDisposable
     public Task SendWebhookNotification(IWebhookNotification notification) =>
         WebhookHelper.SendWebhookNotification(notification, _serverSettings.GeneralSettings.Webhook);
 
+    public Task SetFavorite(Guid assetId, bool isFavorite)
+        => _accountSelectionStrategy.ForAsset(assetId, logic => logic.SetFavorite(assetId, isFavorite));
+
+    public Task AddToReviewAlbum(Guid assetId)
+        => _accountSelectionStrategy.ForAsset(assetId, logic => logic.AddToReviewAlbum(assetId));
+
+    public Task RemoveFromReviewAlbum(Guid assetId)
+        => _accountSelectionStrategy.ForAsset(assetId, logic => logic.RemoveFromReviewAlbum(assetId));
+
     public void Dispose()
     {
         foreach (var accountLogic in _accountToDelegate.Values)

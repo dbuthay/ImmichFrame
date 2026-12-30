@@ -10,5 +10,8 @@ namespace ImmichFrame.Core.Interfaces
         public string? Webhook { get; }
         public string? AuthenticationSecret { get; }
         public string? AdminPassword { get; }
+
+        /// <summary>The album disliked photos go to, in the photo's own account. Created when missing.</summary>
+        public string ReviewAlbumName { get; }
     }
 }

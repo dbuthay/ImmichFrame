@@ -30,6 +30,7 @@ internal static class ImmichMapping
         LocalDateTime = asset.LocalDateTime ?? default,
         Duration = asset.Duration,
         Thumbhash = asset.Thumbhash,
+        IsFavorite = asset.IsFavorite ?? false,
         ExifInfo = asset.ExifInfo?.ToModel(),
         People = asset.People?.Select(p => p.ToModel()).ToList(),
         Tags = asset.Tags?.Select(t => t.ToModel()).ToList()
@@ -94,6 +95,12 @@ internal static class ImmichMapping
         album.AlbumName ?? string.Empty,
         album.AssetCount ?? 0,
         album.Shared ?? false);
+
+    public static ImmichBulkIdResult ToModel(this Api.BulkIdResponseDto result) => new(
+        Require(result.Id, "bulk result id"),
+        result.Success ?? false,
+        result.Error?.ToString().ToLowerInvariant(),
+        result.ErrorMessage);
 
     public static ImmichPersonSummary ToSummary(this Api.PersonResponseDto person) => new(
         Require(person.Id, "person id"),

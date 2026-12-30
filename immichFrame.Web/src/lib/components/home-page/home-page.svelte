@@ -4,7 +4,10 @@
 	import { slideshowStore } from '$lib/stores/slideshow.store';
 	import { clientIdentifierStore, authSecretStore } from '$lib/stores/persist.store';
 	import { onDestroy, onMount, setContext, tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import OverlayControls from '../elements/overlay-controls.svelte';
+	import LikeHeart from '../elements/like-heart.svelte';
+	import ActionToast from '../elements/action-toast.svelte';
 	import AssetComponent from '../elements/asset-component.svelte';
 	import type AssetComponentInstance from '../elements/asset-component.svelte';
 	import { configStore } from '$lib/stores/config.store';
@@ -32,6 +35,8 @@
 	const VIDEO_STALL_MS = 15000;
 	const CURSOR_HIDE_MS = 2000;
 	const RELOAD_ON_ERROR_MS = 30000;
+	const TOAST_MS = 5000;
+	const ERROR_TOAST_MS = 8000;
 
 	let assetHistory: api.AssetResponseDto[] = $state([]);
 	let assetBacklog: api.AssetResponseDto[] = $state([]);
@@ -74,6 +79,17 @@
 	let refreshInterval: number;
 
 	let cursorVisible = $state(true);
+
+	// Like / unlike / dislike from the frame. The server only allows them when AllowFrameActions is on.
+	const actionsEnabled = $derived($configStore.allowFrameActions === true);
+	// Disliked here: kept out of the queue even if a batch fetched before the dislike still has them.
+	const dislikedIds = new SvelteSet<string>();
+	let heart: { id: number; liked: boolean; left: number } | null = $state(null);
+	let toast: { id: number; message: string; error: boolean; undo?: () => void } | null =
+		$state(null);
+	let toastTimer: number | undefined;
+	let heartTimer: number | undefined;
+	let feedbackId = 0;
 
 	const authsecret = page.url.searchParams.get('authsecret');
 
@@ -145,7 +161,7 @@
 
 			error = false;
 			assetBacklog = assetRequest.data.filter(
-				(asset) => isImageAsset(asset) || isVideoAsset(asset)
+				(asset) => (isImageAsset(asset) || isVideoAsset(asset)) && !dislikedIds.has(asset.id)
 			);
 		} catch {
 			error = true;
@@ -230,7 +246,7 @@
 		const next = assetBacklog.splice(0, useSplit ? 2 : 1);
 
 		if (displayingAssets.length) {
-			assetHistory.push(...displayingAssets);
+			assetHistory.push(...displayingAssets.filter((asset) => !dislikedIds.has(asset.id)));
 		}
 
 		if (assetHistory.length > 250) {
@@ -407,6 +423,133 @@
 		];
 	}
 
+	// The asset under the pointer: in split view the left or right one. The keyboard acts on the first.
+	function targetAsset(x?: number): { asset: api.AssetResponseDto; left: number } | null {
+		if (!displayingAssets.length) return null;
+		if (displayingAssets.length > 1) {
+			return x !== undefined && x >= 0.5
+				? { asset: displayingAssets[1], left: 75 }
+				: { asset: displayingAssets[0], left: 25 };
+		}
+		return { asset: displayingAssets[0], left: 50 };
+	}
+
+	function showToast(message: string, options: { error?: boolean; undo?: () => void } = {}) {
+		clearTimeout(toastTimer);
+		const id = ++feedbackId;
+		toast = { id, message, error: options.error ?? false, undo: options.undo };
+		toastTimer = window.setTimeout(
+			() => {
+				if (toast?.id === id) toast = null;
+			},
+			options.error ? ERROR_TOAST_MS : TOAST_MS
+		);
+	}
+
+	function showHeart(liked: boolean, left: number) {
+		clearTimeout(heartTimer);
+		const id = ++feedbackId;
+		heart = { id, liked, left };
+		heartTimer = window.setTimeout(() => {
+			if (heart?.id === id) heart = null;
+		}, 1000);
+	}
+
+	// The server's ProblemDetails explain what Immich refused and why.
+	function problemMessage(response: { status: number; data?: unknown }, fallback: string) {
+		const detail = (response.data as api.ProblemDetails | undefined)?.detail;
+		return detail || `${fallback} (HTTP ${response.status})`;
+	}
+
+	async function setFavorite(asset: api.AssetResponseDto, isFavorite: boolean) {
+		const options = { clientIdentifier: $clientIdentifierStore };
+		const response = isFavorite
+			? await api.favoriteAsset(asset.id, options)
+			: await api.unfavoriteAsset(asset.id, options);
+		if (response.status !== 204) {
+			throw new Error(
+				problemMessage(
+					response,
+					isFavorite ? 'Could not like this photo' : 'Could not unlike this photo'
+				)
+			);
+		}
+		asset.isFavorite = isFavorite;
+	}
+
+	async function toggleLike(x?: number) {
+		const target = targetAsset(x);
+		if (!actionsEnabled || !target) return;
+		const { asset, left } = target;
+		const liked = !asset.isFavorite;
+		showHeart(liked, left);
+		try {
+			await setFavorite(asset, liked);
+			showToast(liked ? 'Liked' : 'Unliked', {
+				undo: async () => {
+					try {
+						await setFavorite(asset, !liked);
+						showToast(liked ? 'Like undone' : 'Unlike undone');
+					} catch (err) {
+						showToast(errorText(err), { error: true });
+					}
+				}
+			});
+		} catch (err) {
+			heart = null;
+			showToast(errorText(err), { error: true });
+		}
+	}
+
+	async function dislike(x?: number) {
+		const target = targetAsset(x);
+		if (!actionsEnabled || !target) return;
+		const { asset } = target;
+		try {
+			const response = await api.addAssetToReview(asset.id, {
+				clientIdentifier: $clientIdentifierStore
+			});
+			if (response.status !== 204) {
+				throw new Error(problemMessage(response, 'Could not move this photo to review'));
+			}
+		} catch (err) {
+			showToast(errorText(err), { error: true });
+			return;
+		}
+
+		dislikedIds.add(asset.id);
+		assetBacklog = assetBacklog.filter((item) => item.id !== asset.id);
+		assetHistory = assetHistory.filter((item) => item.id !== asset.id);
+		showToast('Moved to review', {
+			undo: async () => {
+				try {
+					const response = await api.removeAssetFromReview(asset.id, {
+						clientIdentifier: $clientIdentifierStore
+					});
+					if (response.status !== 204) {
+						throw new Error(problemMessage(response, 'Could not undo the dislike'));
+					}
+					dislikedIds.delete(asset.id);
+					showToast('Back in the slideshow');
+				} catch (err) {
+					showToast(errorText(err), { error: true });
+				}
+			}
+		});
+
+		// Only move on if the disliked photo is still on screen.
+		if (displayingAssets.some((item) => item.id === asset.id)) {
+			infoVisible = false;
+			await handleDone(false, true);
+		}
+	}
+
+	function errorText(err: unknown) {
+		return err instanceof Error && err.message
+			? err.message
+			: 'Could not reach the ImmichFrame server';
+	}
+
 	function getObjectUrl(image: Blob) {
 		return URL.createObjectURL(image);
 	}
@@ -458,6 +601,8 @@
 			window.clearTimeout(timeoutId);
 			window.clearTimeout(videoStallTimeout);
 			window.clearTimeout(watchdogTimer);
+			window.clearTimeout(toastTimer);
+			window.clearTimeout(heartTimer);
 		};
 	});
 
@@ -587,7 +732,22 @@
 			bind:status={progressBarStatus}
 			bind:infoVisible
 			overlayVisible={cursorVisible}
+			{actionsEnabled}
+			like={toggleLike}
+			{dislike}
 		/>
+
+		{#if heart}
+			{#key heart.id}
+				<LikeHeart liked={heart.liked} left={heart.left} />
+			{/key}
+		{/if}
+
+		{#if toast}
+			{#key toast.id}
+				<ActionToast message={toast.message} error={toast.error} undo={toast.undo} />
+			{/key}
+		{/if}
 
 		<ProgressBar
 			autoplay

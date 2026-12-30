@@ -66,6 +66,8 @@ export type GeneralSettings = {
     webhook?: string | null;
     authenticationSecret?: string | null;
     adminPassword?: string | null;
+    allowFrameActions?: boolean;
+    reviewAlbumName?: string | null;
 };
 export type ServerAccountSettings = {
     immichServerUrl?: string | null;
@@ -145,6 +147,7 @@ export type AssetResponseDto = {
     originalFileName: string;
     localDateTime: string;
     duration?: number | null;
+    isFavorite: boolean;
     thumbhash?: string | null;
     exifInfo?: ExifResponseDto;
     people?: PersonResponseDto[] | null;
@@ -208,6 +211,7 @@ export type ClientSettingsDto = {
     playAudio?: boolean;
     layout?: string | null;
     language?: string | null;
+    allowFrameActions?: boolean;
 };
 export type IWeather = {
     location?: string | null;
@@ -378,6 +382,90 @@ export function getAsset(id: string, { clientIdentifier, assetType }: {
         assetType
     }))}`, {
         ...opts
+    });
+}
+export function favoriteAsset(id: string, { clientIdentifier }: {
+    clientIdentifier?: string;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.fetchJson<{
+        status: 204;
+    } | {
+        status: 403;
+        data: ProblemDetails;
+    } | {
+        status: 404;
+        data: ProblemDetails;
+    } | {
+        status: 502;
+        data: ProblemDetails;
+    }>(`/api/Asset/${encodeURIComponent(id)}/Favorite${QS.query(QS.explode({
+        clientIdentifier
+    }))}`, {
+        ...opts,
+        method: "POST"
+    });
+}
+export function unfavoriteAsset(id: string, { clientIdentifier }: {
+    clientIdentifier?: string;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.fetchJson<{
+        status: 204;
+    } | {
+        status: 403;
+        data: ProblemDetails;
+    } | {
+        status: 404;
+        data: ProblemDetails;
+    } | {
+        status: 502;
+        data: ProblemDetails;
+    }>(`/api/Asset/${encodeURIComponent(id)}/Favorite${QS.query(QS.explode({
+        clientIdentifier
+    }))}`, {
+        ...opts,
+        method: "DELETE"
+    });
+}
+export function addAssetToReview(id: string, { clientIdentifier }: {
+    clientIdentifier?: string;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.fetchJson<{
+        status: 204;
+    } | {
+        status: 403;
+        data: ProblemDetails;
+    } | {
+        status: 404;
+        data: ProblemDetails;
+    } | {
+        status: 502;
+        data: ProblemDetails;
+    }>(`/api/Asset/${encodeURIComponent(id)}/Review${QS.query(QS.explode({
+        clientIdentifier
+    }))}`, {
+        ...opts,
+        method: "POST"
+    });
+}
+export function removeAssetFromReview(id: string, { clientIdentifier }: {
+    clientIdentifier?: string;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.fetchJson<{
+        status: 204;
+    } | {
+        status: 403;
+        data: ProblemDetails;
+    } | {
+        status: 404;
+        data: ProblemDetails;
+    } | {
+        status: 502;
+        data: ProblemDetails;
+    }>(`/api/Asset/${encodeURIComponent(id)}/Review${QS.query(QS.explode({
+        clientIdentifier
+    }))}`, {
+        ...opts,
+        method: "DELETE"
     });
 }
 export function getRandomImageAndInfo({ clientIdentifier }: {

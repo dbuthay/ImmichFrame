@@ -19,9 +19,11 @@ public static class SearchFilters
         return new EnumFilterAssetVisibility { In = visibilities };
     }
 
-    public static IdsFilter? ExcludedAlbums(IAccountSettings settings)
+    /// <param name="alsoExcluded">Albums excluded on top of the configured ones, e.g. the review album.</param>
+    public static IdsFilter? ExcludedAlbums(IAccountSettings settings, IEnumerable<Guid>? alsoExcluded = null)
     {
-        if (settings.ExcludedAlbums is not { Count: > 0 } excluded)
+        var excluded = (settings.ExcludedAlbums ?? []).Concat(alsoExcluded ?? []).Distinct().ToList();
+        if (excluded.Count == 0)
         {
             return null;
         }
@@ -46,14 +48,15 @@ public static class SearchFilters
         || settings.People is { Count: > 0 }
         || settings.Tags is { Count: > 0 };
 
-    public static SearchFilter ForAccount(IAccountSettings settings, IReadOnlyCollection<Guid> tagIds)
+    public static SearchFilter ForAccount(IAccountSettings settings, IReadOnlyCollection<Guid> tagIds,
+        IEnumerable<Guid>? alsoExcludedAlbums = null)
     {
         var filter = new SearchFilter
         {
             TrashedAt = NotTrashed(),
             Visibility = Visibility(settings),
             Type = Types(settings),
-            AlbumIds = ExcludedAlbums(settings),
+            AlbumIds = ExcludedAlbums(settings, alsoExcludedAlbums),
             TakenAt = TakenAt(settings),
             Rating = Rating(settings)
         };
