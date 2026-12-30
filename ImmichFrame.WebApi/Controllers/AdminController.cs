@@ -185,7 +185,9 @@ namespace ImmichFrame.WebApi.Controllers
             }
             catch (Exception ex) when (ex is ImmichApiException or HttpRequestException or OperationCanceledException)
             {
-                _logger.LogWarning("Could not load albums and people from {url}: {message}", account.ImmichServerUrl, ex.Message);
+                // The URL comes from the request body: strip line breaks so it cannot forge log entries.
+                var logUrl = account.ImmichServerUrl.Replace("\r", string.Empty).Replace("\n", string.Empty);
+                _logger.LogWarning("Could not load albums and people from {url}: {message}", logUrl, ex.Message);
                 var detail = ex switch
                 {
                     ImmichApiException { StatusCode: 401 or 403 } =>
