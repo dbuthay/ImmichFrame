@@ -26,6 +26,15 @@ export interface FieldDef<T = GeneralSettings> {
 // since a literal key type is assignable to `string`.
 export type AnyFieldDef = FieldDef<Record<string, unknown>>;
 
+// One album or person offered by library-picker.svelte
+export interface PickerItem {
+	id: string;
+	name: string;
+	count?: number | null;
+	// Short extra label, e.g. "shared" or "hidden"
+	note?: string;
+}
+
 export interface SectionDef<T = GeneralSettings> {
 	title: string;
 	fields: FieldDef<T>[];
@@ -184,8 +193,26 @@ export const accountFields: FieldDef<ServerAccountSettings>[] = [
 	{ key: 'rating', label: 'Minimum rating', type: 'number', min: 1, max: 5 },
 	{ key: 'imagesFromDate', label: 'Images from date', type: 'date' },
 	{ key: 'imagesUntilDate', label: 'Images until date', type: 'date' },
-	{ key: 'albums', label: 'Albums', type: 'guid-list', help: 'One ID per line.' },
-	{ key: 'excludedAlbums', label: 'Excluded albums', type: 'guid-list', help: 'One ID per line.' },
-	{ key: 'people', label: 'People', type: 'guid-list', help: 'One ID per line.' },
 	{ key: 'tags', label: 'Tags', type: 'list', help: 'One tag per line.' }
 ];
+
+// Picked by name from the account's library (library-picker.svelte); the guid-list
+// type is the fallback when the library cannot be loaded.
+export const accountAlbumField: FieldDef<ServerAccountSettings> = {
+	key: 'albums',
+	label: 'Albums',
+	type: 'guid-list',
+	help: 'Photos from any of these albums are shown.'
+};
+export const accountExcludedAlbumField: FieldDef<ServerAccountSettings> = {
+	key: 'excludedAlbums',
+	label: 'Never show albums',
+	type: 'guid-list',
+	help: 'Photos in these albums are never shown, even when another choice includes them.'
+};
+export const accountPeopleField: FieldDef<ServerAccountSettings> = {
+	key: 'people',
+	label: 'People',
+	type: 'guid-list',
+	help: 'Photos of any of these people are shown.'
+};

@@ -80,6 +80,46 @@ public class ImmichApi : IImmichApi
         return tags.Select(t => t.ToModel()).ToList();
     }
 
+    public async Task<IReadOnlyList<ImmichAlbumSummary>> GetAllAlbumsAsync(CancellationToken ct = default)
+    {
+        // No filter: Immich then lists the albums the user owns plus those shared with them.
+        var albums = await GetJsonListAsync("GET /albums", Client.Models.AlbumResponseDto.CreateFromDiscriminatorValue,
+            o => _client.Albums.GetAsync(c => c.Options.Add(o), ct), ct);
+        return albums.Select(a => a.ToSummary()).ToList();
+    }
+
+    public async Task<IReadOnlyList<ImmichPersonSummary>> GetAllPeopleAsync(CancellationToken ct = default)
+    {
+        const int pageSize = 1000; // Immich's maximum
+        var people = new List<ImmichPersonSummary>();
+        for (var page = 1; ; page++)
+        {
+            var current = page;
+            var response = await GetJsonAsync($"GET /people?page={current}", PeopleResponseDto.CreateFromDiscriminatorValue,
+                o => _client.People.GetAsync(c =>
+                {
+                    c.QueryParameters.Page = current;
+                    c.QueryParameters.Size = pageSize;
+                    c.QueryParameters.WithHidden = true;
+                    c.Options.Add(o);
+                }, ct), ct);
+
+            var batch = response.People ?? [];
+            people.AddRange(batch.Select(p => p.ToSummary()));
+            if (response.HasNextPage != true || batch.Count == 0)
+            {
+                return people;
+            }
+        }
+    }
+
+    public async Task<long> GetPersonAssetCountAsync(Guid personId, CancellationToken ct = default)
+    {
+        var statistics = await GetJsonAsync($"GET /people/{personId}/statistics", PersonStatisticsResponseDto.CreateFromDiscriminatorValue,
+            o => _client.People[personId].Statistics.GetAsync(c => c.Options.Add(o), ct), ct);
+        return statistics.Assets ?? 0;
+    }
+
     public async Task<IReadOnlyList<AssetResponseDto>> SearchRandomAsync(RandomSearchDto request, CancellationToken ct = default)
     {
         var assets = await GetJsonListAsync("POST /search/random", Client.Models.AssetResponseDto.CreateFromDiscriminatorValue,

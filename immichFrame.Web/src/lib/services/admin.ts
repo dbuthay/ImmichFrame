@@ -32,6 +32,11 @@ export function testAccount(account: ServerAccountSettings) {
 	return api.testAccount(account, authOpts());
 }
 
+// Albums and people of an account, possibly unsaved, for the pickers.
+export function getAccountLibrary(account: ServerAccountSettings) {
+	return api.getAccountLibrary(dropEmpty(account), authOpts());
+}
+
 // Drop empty values so the server falls back to its defaults instead of
 // receiving empty strings / nulls for unset fields. The PUT replaces the whole
 // document, so an omitted key deserialises to the C# default.

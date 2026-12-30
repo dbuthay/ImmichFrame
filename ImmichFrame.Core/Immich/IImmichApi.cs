@@ -28,6 +28,15 @@ public interface IImmichApi
 
     Task<IReadOnlyList<TagResponseDto>> GetAllTagsAsync(CancellationToken ct = default);
 
+    /// <summary>Every album the account can see: its own and those shared with it.</summary>
+    Task<IReadOnlyList<ImmichAlbumSummary>> GetAllAlbumsAsync(CancellationToken ct = default);
+
+    /// <summary>Every person the account has, hidden ones included. Follows Immich's paging.</summary>
+    Task<IReadOnlyList<ImmichPersonSummary>> GetAllPeopleAsync(CancellationToken ct = default);
+
+    /// <summary>The number of assets a person appears in.</summary>
+    Task<long> GetPersonAssetCountAsync(Guid personId, CancellationToken ct = default);
+
     Task<IReadOnlyList<AssetResponseDto>> SearchRandomAsync(RandomSearchDto request, CancellationToken ct = default);
 
     /// <summary>The number of assets matching the search.</summary>
@@ -46,6 +55,10 @@ public record ImmichServerVersion(int Major, int Minor, int Patch, int? Prerelea
 {
     public override string ToString() => $"{Major}.{Minor}.{Patch}";
 }
+
+public record ImmichAlbumSummary(Guid Id, string Name, long AssetCount, bool Shared);
+
+public record ImmichPersonSummary(Guid Id, string Name, bool IsHidden);
 
 public record ImmichMemory(MemoryType? Type, int? Year, IReadOnlyList<AssetResponseDto> Assets);
 
