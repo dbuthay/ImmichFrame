@@ -230,7 +230,7 @@ public class PooledImmichFrameLogic : IAccountImmichFrameLogic, IDisposable
             catch (ImmichApiException ex) when (ex.StatusCode is 400 or 404)
             {
                 // The remembered album may have been deleted in Immich: look it up (or create it) again, once.
-                _logger.LogDebug("Adding to review album {albumId} failed ({message}), resolving the album again", albumId, ex.Message);
+                _logger.LogDebug("Adding to review album {albumId} failed ({message}), resolving the album again", albumId, ex.Message.ForLog());
                 _reviewAlbum.Forget();
                 albumId = (await _reviewAlbum.ResolveIdAsync(create: true))!.Value;
                 results = await _immichApi.AddAssetsToAlbumAsync(albumId, [assetId]);

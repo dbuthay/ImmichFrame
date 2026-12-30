@@ -192,7 +192,7 @@ namespace ImmichFrame.WebApi.Controllers
             }
             catch (FrameActionException ex)
             {
-                _logger.LogWarning("{action} '{id}' failed: {message}", action, id, ex.Message);
+                _logger.LogWarning("{action} '{id}' failed: {message}", action, id, ex.Message.ForLog());
                 return Problem(statusCode: StatusCodes.Status502BadGateway, detail: ex.Message);
             }
 

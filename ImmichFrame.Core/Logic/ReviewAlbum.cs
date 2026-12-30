@@ -62,7 +62,7 @@ public class ReviewAlbum(IImmichApi immichApi, IGeneralSettings generalSettings,
             catch (ImmichApiException ex)
             {
                 logger.LogWarning("Could not look up the review album '{name}' in {url}, it is not excluded from the slideshow: {message}",
-                    name, immichApi.BaseUrl, ex.Message);
+                    name.ForLog(), immichApi.BaseUrl.ForLog(), ex.Message.ForLog());
                 return (Guid?)null;
             }
         });
@@ -89,7 +89,7 @@ public class ReviewAlbum(IImmichApi immichApi, IGeneralSettings generalSettings,
             if (album == null && create)
             {
                 album = await immichApi.CreateAlbumAsync(name, Description, ct);
-                logger.LogInformation("Created the review album '{name}' in {url}", name, immichApi.BaseUrl);
+                logger.LogInformation("Created the review album '{name}' in {url}", name.ForLog(), immichApi.BaseUrl.ForLog());
             }
 
             if (album == null)
