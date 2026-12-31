@@ -30,5 +30,8 @@ namespace ImmichFrame.Core.Interfaces
         public bool PlayAudio { get; }
         public string Layout { get; }
         public string Language { get; }
+
+        /// <summary>Lets the frame like, unlike and dislike photos. These write to Immich.</summary>
+        public bool AllowFrameActions { get; }
     }
 }

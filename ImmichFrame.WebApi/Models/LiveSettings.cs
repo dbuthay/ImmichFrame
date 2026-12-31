@@ -55,6 +55,8 @@ public class LiveGeneralSettings(ISettingsProvider _provider) : IGeneralSettings
     public string? Webhook => Current.Webhook;
     public string? AuthenticationSecret => Current.AuthenticationSecret;
     public string? AdminPassword => Current.AdminPassword;
+    public bool AllowFrameActions => Current.AllowFrameActions;
+    public string ReviewAlbumName => Current.ReviewAlbumName;
 
     public void Validate() => Current.Validate();
 }

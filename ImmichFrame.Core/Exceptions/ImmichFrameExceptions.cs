@@ -38,4 +38,13 @@
         public SettingsNotValidException(string message) : base(message) { }
         public SettingsNotValidException(string message, Exception innerException) : base(message, innerException) { }
     }
+
+    /// <summary>
+    /// Immich refused a like, unlike or dislike from the frame. The message is meant for the person at the frame.
+    /// </summary>
+    public class FrameActionException : ImmichFrameException
+    {
+        public FrameActionException(string message) : base(message) { }
+        public FrameActionException(string message, Exception innerException) : base(message, innerException) { }
+    }
 }

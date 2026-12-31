@@ -13,6 +13,8 @@
     "UnitSystem": "imperial",
     "WeatherLatLong": "40.730610,-73.935242",
     "Webhook": null,
+    "AllowFrameActions": false,
+    "ReviewAlbumName": "ImmichFrame review",
     "Language": "en",
     "Interval": 45,
     "TransitionDuration": 2,

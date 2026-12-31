@@ -32,4 +32,5 @@ public class ClientSettingsDto(IClientSettings settings) : IClientSettings
     public bool PlayAudio => settings.PlayAudio;
     public string Layout => settings.Layout;
     public string Language => settings.Language;
+    public bool AllowFrameActions => settings.AllowFrameActions;
 }

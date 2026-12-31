@@ -72,6 +72,8 @@ public class GeneralSettings : IGeneralSettings
     public string? Webhook { get; set; }
     public string? AuthenticationSecret { get; set; }
     public string? AdminPassword { get; set; }
+    public bool AllowFrameActions { get; set; } = false;
+    public string ReviewAlbumName { get; set; } = Core.Logic.ReviewAlbum.DefaultName;
 
     public void Validate() { }
 }

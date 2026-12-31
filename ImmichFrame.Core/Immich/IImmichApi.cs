@@ -49,6 +49,21 @@ public interface IImmichApi
 
     /// <summary>The video stream of an asset. Pass the client's Range header through for partial content.</summary>
     Task<ImmichFileResponse> PlayAssetVideoAsync(Guid id, string? rangeHeader = null, CancellationToken ct = default);
+
+    /// <summary>Marks an asset as favorite or not. Needs the <c>asset.update</c> permission, and Immich only
+    /// allows it on assets the account owns.</summary>
+    Task<AssetResponseDto> SetFavoriteAsync(Guid id, bool isFavorite, CancellationToken ct = default);
+
+    /// <summary>The album with exactly this name that the account owns, or null if there is none.</summary>
+    Task<ImmichAlbumSummary?> FindOwnedAlbumByNameAsync(string name, CancellationToken ct = default);
+
+    Task<ImmichAlbumSummary> CreateAlbumAsync(string name, string? description = null, CancellationToken ct = default);
+
+    /// <summary>Adds assets to an album. Immich answers per asset: check each result.</summary>
+    Task<IReadOnlyList<ImmichBulkIdResult>> AddAssetsToAlbumAsync(Guid albumId, IEnumerable<Guid> assetIds, CancellationToken ct = default);
+
+    /// <summary>Removes assets from an album. Immich answers per asset: check each result.</summary>
+    Task<IReadOnlyList<ImmichBulkIdResult>> RemoveAssetsFromAlbumAsync(Guid albumId, IEnumerable<Guid> assetIds, CancellationToken ct = default);
 }
 
 public record ImmichServerVersion(int Major, int Minor, int Patch, int? Prerelease)
@@ -57,6 +72,11 @@ public record ImmichServerVersion(int Major, int Minor, int Patch, int? Prerelea
 }
 
 public record ImmichAlbumSummary(Guid Id, string Name, long AssetCount, bool Shared);
+
+/// <summary>Immich's answer for one asset of a bulk album operation.</summary>
+/// <param name="Error">Immich's reason when <paramref name="Success"/> is false, e.g. <c>duplicate</c>,
+/// <c>no_permission</c> or <c>not_found</c>.</param>
+public record ImmichBulkIdResult(Guid Id, bool Success, string? Error, string? ErrorMessage);
 
 public record ImmichPersonSummary(Guid Id, string Name, bool IsHidden);
 

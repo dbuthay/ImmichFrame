@@ -175,6 +175,52 @@ public class ImmichApi : IImmichApi
         return await ToFileResponseAsync(response, ct);
     }
 
+    public async Task<AssetResponseDto> SetFavoriteAsync(Guid id, bool isFavorite, CancellationToken ct = default)
+    {
+        var asset = await GetJsonAsync($"PATCH /assets/{id}", Client.Models.AssetResponseDto.CreateFromDiscriminatorValue,
+            o => _client.Assets[id].PatchAsync(new UpdateAssetDto { IsFavorite = isFavorite }, c => c.Options.Add(o), ct), ct);
+        return asset.ToModel();
+    }
+
+    public async Task<ImmichAlbumSummary?> FindOwnedAlbumByNameAsync(string name, CancellationToken ct = default)
+    {
+        var albums = await GetJsonListAsync("GET /albums", Client.Models.AlbumResponseDto.CreateFromDiscriminatorValue,
+            o => _client.Albums.GetAsync(c =>
+            {
+                c.QueryParameters.Name = name; // exact match
+                c.QueryParameters.IsOwned = true;
+                c.Options.Add(o);
+            }, ct), ct);
+        // Match again in case a server ignores the filter and lists every album.
+        return albums.Select(a => a.ToSummary()).FirstOrDefault(a => a.Name == name);
+    }
+
+    public async Task<ImmichAlbumSummary> CreateAlbumAsync(string name, string? description = null, CancellationToken ct = default)
+    {
+        var album = await GetJsonAsync("POST /albums", Client.Models.AlbumResponseDto.CreateFromDiscriminatorValue,
+            o => _client.Albums.PostAsync(new CreateAlbumDto { AlbumName = name, Description = description },
+                c => c.Options.Add(o), ct), ct);
+        return album.ToSummary();
+    }
+
+    public async Task<IReadOnlyList<ImmichBulkIdResult>> AddAssetsToAlbumAsync(Guid albumId, IEnumerable<Guid> assetIds,
+        CancellationToken ct = default)
+    {
+        var results = await GetJsonListAsync($"PUT /albums/{albumId}/assets", BulkIdResponseDto.CreateFromDiscriminatorValue,
+            o => _client.Albums[albumId].Assets.PutAsync(BulkIds(assetIds), c => c.Options.Add(o), ct), ct);
+        return results.Select(r => r.ToModel()).ToList();
+    }
+
+    public async Task<IReadOnlyList<ImmichBulkIdResult>> RemoveAssetsFromAlbumAsync(Guid albumId, IEnumerable<Guid> assetIds,
+        CancellationToken ct = default)
+    {
+        var results = await GetJsonListAsync($"DELETE /albums/{albumId}/assets", BulkIdResponseDto.CreateFromDiscriminatorValue,
+            o => _client.Albums[albumId].Assets.DeleteAsync(BulkIds(assetIds), c => c.Options.Add(o), ct), ct);
+        return results.Select(r => r.ToModel()).ToList();
+    }
+
+    private static BulkIdsDto BulkIds(IEnumerable<Guid> ids) => new() { Ids = ids.Select(id => (Guid?)id).ToList() };
+
     /// <summary>
     /// Runs a generated request with a <see cref="NativeResponseHandler"/> and returns the raw response.
     /// The caller owns (and disposes) a successful response.

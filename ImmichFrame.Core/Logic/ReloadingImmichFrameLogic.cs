@@ -87,6 +87,12 @@ public class ReloadingImmichFrameLogic : IImmichFrameLogic, IDisposable
 
     public Task SendWebhookNotification(IWebhookNotification notification) => _inner.SendWebhookNotification(notification);
 
+    public Task SetFavorite(Guid assetId, bool isFavorite) => _inner.SetFavorite(assetId, isFavorite);
+
+    public Task AddToReviewAlbum(Guid assetId) => _inner.AddToReviewAlbum(assetId);
+
+    public Task RemoveFromReviewAlbum(Guid assetId) => _inner.RemoveFromReviewAlbum(assetId);
+
     public void Dispose()
     {
         _settingsProvider.SettingsChanged -= OnSettingsChanged;

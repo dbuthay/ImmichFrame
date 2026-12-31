@@ -132,6 +132,24 @@ export const generalSections: SectionDef[] = [
 		]
 	},
 	{
+		title: 'Likes & dislikes',
+		fields: [
+			{
+				key: 'allowFrameActions',
+				label: 'Allow liking and disliking photos on the frame',
+				type: 'checkbox',
+				help: 'Double tap a photo (or press L) to like or unlike it: it becomes an Immich favorite. Long press (or press D) to dislike it: it moves to the review album and the frame stops showing it. These write to Immich, so the API keys need more permissions (see the docs).'
+			},
+			{
+				key: 'reviewAlbumName',
+				label: 'Review album name',
+				type: 'text',
+				placeholder: 'ImmichFrame review',
+				help: "Disliked photos go to an album of this name in the photo's own account, created if missing. Nothing is deleted or archived."
+			}
+		]
+	},
+	{
 		title: 'Server',
 		fields: [
 			{ key: 'downloadImages', label: 'Download images (cache on disk)', type: 'checkbox' },
